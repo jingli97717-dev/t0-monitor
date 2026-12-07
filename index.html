@@ -597,11 +597,11 @@
   </footer>
 </div>
 
-<script src="data.js?v=202612071105"></script>
-<script src="benchmark.js?v=202612071105"></script>
-<script src="industry.js?v=202612071105"></script>
-<script src="perf60.js?v=202612071105"></script>
-<script src="market_env.js?v=202612071105"></script>
+<script src="data.js?v=202612071123"></script>
+<script src="benchmark.js?v=202612071123"></script>
+<script src="industry.js?v=202612071123"></script>
+<script src="perf60.js?v=202612071123"></script>
+<script src="market_env.js?v=202612071123"></script>
 <script>
 // data.js 现为紧凑格式:
 //   { g:"生成时间", kd:"卡方日期", hd:"皓兴日期",
@@ -635,14 +635,28 @@ const stocks = DATA.stocks || {};
 const ETF = (DATA.etf) || null;
 const etfStocks = (ETF && ETF.stocks) || {};
 const etfRank = (ETF && ETF.rank) || [];
-// history.js 现为紧凑格式 {d:[dates], s:{code:[name,kf.ret,kf.open,kf.win,hx.ret,hx.open,hx.win]}}
+// history.js 紧凑格式 {d:[dates], s:{code:[name,kf.ret,kf.open,kf.win,hx.ret,hx.open,hx.win]}}
+// 序列编码(2026-12-07): 数值1位小数, 连续>=3个空值/零值用RLE("0*N"=N个0, "*N"=N个空值)
 // 解码为 {dates, stocks:{code:{name,kf:{ret,open,win},hx:{ret,open,win}}}} 供前端使用
 function decodeHist(raw) {
   if (!raw || !raw.d || !raw.s) return null;
   const dates = raw.d;
+  const n = dates.length;
   const stocks = {};
+  // RLE 解码: 展开 "0*N" / "*N" 为 N 个对应值; 兼容旧版无 RLE 的纯数值序列
+  const dec = (s) => {
+    const out = [];
+    for (const tok of s.split(',')) {
+      const m = /^(\*|0)\*(\d+)$/.exec(tok);
+      if (m) { const val = m[1] === '*' ? null : 0, cnt = +m[2]; for (let k = 0; k < cnt; k++) out.push(val); }
+      else out.push(tok === '' ? null : parseFloat(tok));
+    }
+    // 防御: 若展开后长度与日期数不符(数据异常), 补齐/截断, 避免曲线错位
+    if (out.length < n) while (out.length < n) out.push(null);
+    else if (out.length > n) out.length = n;
+    return out;
+  };
   for (const [code, v] of Object.entries(raw.s)) {
-    const dec = (s) => s.split(',').map(x => (x === '' ? null : parseFloat(x)));
     stocks[code] = {
       name: v[0],
       kf: { ret: dec(v[1]), open: dec(v[2]), win: dec(v[3]) },
@@ -2127,7 +2141,7 @@ makeSearch('monInput', 'monDropdown', selectMonStock);
   const hs = document.createElement('script');
   // history.js 体积大(~6.5MB), GitHub Pages 不 gzip 导致国内加载极慢(~72s)。
   // 改从 jsDelivr CDN 加载(gzip 压缩, 2MB, ~7s), 域名不变, CDN 自动同步 GitHub 仓库 main 分支。
-  hs.src = 'https://cdn.jsdelivr.net/gh/jingli97717-dev/t0-monitor@main/history.js?v=202612071105';
+  hs.src = 'https://cdn.jsdelivr.net/gh/jingli97717-dev/t0-monitor@main/history.js?v=202612071123';
   hs.crossOrigin = 'anonymous';
   hs.onload = function () {
     HIST = decodeHist(window.T0_HISTORY);
