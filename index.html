@@ -597,11 +597,11 @@
   </footer>
 </div>
 
-<script src="data.js?v=202612071159"></script>
-<script src="benchmark.js?v=202612071159"></script>
-<script src="industry.js?v=202612071159"></script>
-<script src="perf60.js?v=202612071159"></script>
-<script src="market_env.js?v=202612071159"></script>
+<script src="data.js?v=202612071301"></script>
+<script src="benchmark.js?v=202612071301"></script>
+<script src="industry.js?v=202612071301"></script>
+<script src="perf60.js?v=202612071301"></script>
+<script src="market_env.js?v=202612071301"></script>
 <script>
 // data.js 现为紧凑格式:
 //   { g:"生成时间", kd:"卡方日期", hd:"皓兴日期",
@@ -2139,11 +2139,26 @@ makeSearch('monInput', 'monDropdown', selectMonStock);
 // 改为后台异步加载: 搜索(依赖 data.js)立即可用, 曲线/金股池在加载完成后补齐。
 (function loadHistory() {
   const hs = document.createElement('script');
-  // history.js 体积大(~6.5MB), GitHub Pages 不 gzip 导致国内加载极慢(~72s)。
-  // 改从 jsDelivr CDN 加载(gzip 压缩, 2MB, ~7s), 域名不变, CDN 自动同步 GitHub 仓库 main 分支。
-  hs.src = 'https://cdn.jsdelivr.net/gh/jingli97717-dev/t0-monitor@6d26c7d2ba40f85ad889ae37970f1bc37958c087/history.js';
+  // GitHub Pages 不 gzip, 直连 history.js 国内极慢(~72s), 走 jsDelivr 固定 commit SHA(gzip, ~7s)。
+  // 国内站点(CloudStudio)同域自带 history.js, 优先同域加载, CDN 不可达时也不受影响。
+  // 任一源失败自动切换备用源, 避免"历史数据未加载"。
+  const isGitHub = /(^|\.)github\.io$/i.test(location.hostname);
+  const CDN_URL = 'https://cdn.jsdelivr.net/gh/jingli97717-dev/t0-monitor@399b3f3ce3ec41553659095e62836321811e53ed/history.js';
+  const LOCAL_URL = 'history.js?v=202612071301';
+  let fallbackTried = false;
+  hs.src = isGitHub ? CDN_URL : LOCAL_URL;
   hs.crossOrigin = 'anonymous';
+  hs.onerror = function () {
+    if (!fallbackTried) {
+      fallbackTried = true;
+      console.warn('history.js 首选源加载失败, 切换备用源: ' + (isGitHub ? LOCAL_URL : CDN_URL));
+      hs.src = isGitHub ? LOCAL_URL : CDN_URL;
+    } else {
+      console.warn('history.js 两个源均加载失败');
+    }
+  };
   hs.onload = function () {
+    if (!window.T0_HISTORY) { console.warn('history.js 已加载但无数据'); return; }
     HIST = decodeHist(window.T0_HISTORY);
     if (!HIST) return;
     // 若当前在 monitor / etf / weekly tab, 刷新对应面板; 若 Tab1 已选股, 补渲染曲线
@@ -2156,7 +2171,6 @@ makeSearch('monInput', 'monDropdown', selectMonStock);
     if (wkPane && wkPane.classList.contains('active')) { renderWeekly(); renderPerf60(); renderAttr(); renderWeeklyReport(); }
     if (curQueryCode) renderStock(curQueryCode);
   };
-  hs.onerror = function () { console.warn('history.js 加载失败'); };
   document.head.appendChild(hs);
 })();
 </script>
