@@ -597,11 +597,11 @@
   </footer>
 </div>
 
-<script src="data.js?v=202612071126"></script>
-<script src="benchmark.js?v=202612071126"></script>
-<script src="industry.js?v=202612071126"></script>
-<script src="perf60.js?v=202612071126"></script>
-<script src="market_env.js?v=202612071126"></script>
+<script src="data.js?v=202612071159"></script>
+<script src="benchmark.js?v=202612071159"></script>
+<script src="industry.js?v=202612071159"></script>
+<script src="perf60.js?v=202612071159"></script>
+<script src="market_env.js?v=202612071159"></script>
 <script>
 // data.js 现为紧凑格式:
 //   { g:"生成时间", kd:"卡方日期", hd:"皓兴日期",
@@ -2141,7 +2141,7 @@ makeSearch('monInput', 'monDropdown', selectMonStock);
   const hs = document.createElement('script');
   // history.js 体积大(~6.5MB), GitHub Pages 不 gzip 导致国内加载极慢(~72s)。
   // 改从 jsDelivr CDN 加载(gzip 压缩, 2MB, ~7s), 域名不变, CDN 自动同步 GitHub 仓库 main 分支。
-  hs.src = 'https://cdn.jsdelivr.net/gh/jingli97717-dev/t0-monitor@main/history.js?v=202612071126';
+  hs.src = 'https://cdn.jsdelivr.net/gh/jingli97717-dev/t0-monitor@6d26c7d2ba40f85ad889ae37970f1bc37958c087/history.js';
   hs.crossOrigin = 'anonymous';
   hs.onload = function () {
     HIST = decodeHist(window.T0_HISTORY);
