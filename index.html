@@ -321,6 +321,11 @@
   .batch-table .num { font-family: Consolas, Menlo, monospace; font-weight: 600; white-space: nowrap; }
   .batch-table .vendor-tag { font-size: 10px; padding: 1px 6px; border-radius: 999px; margin-right: 4px; }
   .batch-empty { padding: 16px; color: var(--muted); font-size: 13px; }
+  .export-btn { flex: none; border: 1px solid var(--primary); background: var(--primary); color: #fff; border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+  .export-btn:hover { background: #1d4ed8; }
+  .export-btn:disabled { background: #9ca3af; border-color: #9ca3af; cursor: not-allowed; }
+  .vhead-row { display: flex; align-items: center; gap: 10px; }
+  .vhead-row .vhead { flex: 1; }
 </style>
 </head>
 <body data-page-node-id="2IwBL0MCfVah78IxLZM2HX">
@@ -604,9 +609,9 @@
   var m = location.search.match(/[?&]sharecode=([^&]+)/);
   var sc = m ? '&sharecode=' + encodeURIComponent(m[1]) : '';
   window.__T0_SC__ = sc;  // 供 history.js 延迟加载复用
-  var files = ['data.js?v=202612130928', 'benchmark.js?v=202612130928',
-               'industry.js?v=202612130928', 'perf60.js?v=202612130928',
-               'market_env.js?v=202612130928'];
+  var files = ['data.js?v=202612211639', 'benchmark.js?v=202612211639',
+               'industry.js?v=202612211639', 'perf60.js?v=202612211639',
+               'market_env.js?v=202612211639'];
   for (var i = 0; i < files.length; i++) {
     document.write('<script src="' + files[i] + sc + '"><\/script>');
   }
@@ -1101,7 +1106,7 @@ function renderBatch(codes) {
     </tr>`;
   }).join('');
   const missHtml = missing.length ? `<div class="batch-empty">未匹配：${esc(missing.join('、'))}</div>` : '';
-  el.innerHTML = `<div class="vcard"><div class="vhead">📋 批量查询结果（${found.length} 只）<span class="chart-legend" style="font-size:11px;color:var(--muted)">点击行查看单股详情</span></div>
+  el.innerHTML = `<div class="vcard"><div class="vhead-row"><div class="vhead">📋 批量查询结果（${found.length} 只）<span class="chart-legend" style="font-size:11px;color:var(--muted)">点击行查看单股详情</span></div><button class="export-btn" id="exportImgBtn">📥 导出图片</button></div>
     <div style="overflow-x:auto;padding:4px 12px 10px">
       <table class="batch-table"><thead>${head}</thead><tbody>${rows}</tbody></table>
       ${missHtml}
@@ -1110,6 +1115,100 @@ function renderBatch(codes) {
   el.querySelectorAll('tbody tr').forEach(tr => {
     tr.addEventListener('click', () => { const code = tr.dataset.code; el.classList.remove('show'); el.innerHTML = ''; renderStock(code); });
   });
+  const expBtn = el.querySelector('#exportImgBtn');
+  if (expBtn) expBtn.addEventListener('click', () => exportBatchImage(found));
+}
+
+// ================= 批量查询结果导出图片 =================
+// 对每个标的对比卡方/皓兴「20日收益率」, 取高者为「最优算法」, 将该算法结果渲染成一张 PNG 图(方便发客户)
+function exportBatchImage(found) {
+  if (!found || !found.length) { alert('无可导出的查询结果'); return; }
+  // 1) 逐标的确定最优算法
+  const rows = found.map(([code, s]) => {
+    const kf = s.kafang || {}, hx = s.haoxing || {};
+    const kv = parsePct(kf['20日收益率']);
+    const hv = parsePct(hx['20日收益率']);
+    let best, v20, others;
+    if (kv == null && hv == null) { best = null; v20 = null; others = null; }
+    else if (kv == null) { best = '皓兴'; v20 = hv; others = hx; }
+    else if (hv == null) { best = '卡方'; v20 = kv; others = kf; }
+    else if (kv >= hv) { best = '卡方'; v20 = kv; others = kf; }
+    else { best = '皓兴'; v20 = hv; others = hx; }
+    return { code, name: s.name || '', isEtf: !!s.isEtf, best, v20, others };
+  });
+  // 2) canvas 绘制
+  const padX = 28, titleH = 92, headH = 44, rowH = 52, footH = 56, colGap = 10;
+  const cols = ['代码', '名称', '最优算法', '20日收益', '开仓胜率'];
+  const colW = [150, 240, 120, 130, 130];
+  const tableW = colW.reduce((a, b) => a + b, 0);
+  const W = tableW + padX * 2;
+  const H = titleH + headH + rowH * rows.length + footH;
+  const canvas = document.createElement('canvas');
+  const scale = 2;  // 2x 高清
+  canvas.width = W * scale; canvas.height = H * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  // 标题
+  ctx.fillStyle = '#1f2937'; ctx.font = 'bold 20px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('T0 策略标的查询结果（最优算法）', padX, 40);
+  ctx.fillStyle = '#6b7280'; ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillText('数据日期：卡方 ' + (DATA.kafang_date || '-') + ' · 皓兴 ' + (DATA.haoxing_date || '-'), padX, 66);
+  ctx.fillStyle = '#9ca3af'; ctx.font = '11px "Microsoft YaHei", sans-serif';
+  ctx.fillText('口径：每只标的对比卡方/皓兴「20日收益率」，取较高者为最优算法；开仓胜率为该算法对应值', padX, 86);
+  // 表头
+  let y = titleH;
+  ctx.fillStyle = '#2563eb';
+  ctx.fillRect(padX, y, tableW, headH);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  let x = padX;
+  cols.forEach((c, i) => { ctx.fillText(c, x + 12, y + 29); x += colW[i]; });
+  y += headH;
+  // 数据行
+  rows.forEach((r, ri) => {
+    if (ri % 2 === 1) { ctx.fillStyle = '#f9fafb'; ctx.fillRect(padX, y, tableW, rowH); }
+    ctx.fillStyle = '#1f2937'; ctx.font = '13px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'left';
+    let cx = padX;
+    // 代码
+    ctx.font = '12px Consolas, Menlo, monospace'; ctx.fillStyle = '#2563eb';
+    ctx.fillText(r.code, cx + 12, y + 32);
+    // 名称
+    ctx.font = '13px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#1f2937';
+    ctx.fillText(r.name + (r.isEtf ? ' (ETF)' : ''), cx + colW[0] + 12, y + 32);
+    // 最优算法标签
+    const tagX = cx + colW[0] + colW[1] + 12;
+    if (r.best) {
+      ctx.fillStyle = r.best === '卡方' ? '#6d28d9' : '#0369a1';
+      ctx.fillText(r.best, tagX, y + 32);
+    } else {
+      ctx.fillStyle = '#9ca3af'; ctx.fillText('—', tagX, y + 32);
+    }
+    // 20日收益
+    ctx.font = 'bold 14px Consolas, Menlo, monospace';
+    ctx.fillStyle = r.v20 == null ? '#9ca3af' : (r.v20 > 0 ? '#d93025' : r.v20 < 0 ? '#188038' : '#6b7280');
+    ctx.fillText(r.v20 == null ? '—' : (r.v20 > 0 ? '+' : '') + r.v20.toFixed(2) + '%', cx + colW[0] + colW[1] + colW[2] + 12, y + 32);
+    // 开仓胜率(最优算法的胜率)
+    const winRate = r.others ? parsePct(r.others['开仓胜率']) : null;
+    ctx.fillStyle = winRate == null ? '#9ca3af' : '#1f2937';
+    ctx.fillText(winRate == null ? '—' : winRate.toFixed(1) + '%', cx + colW[0] + colW[1] + colW[2] + colW[3] + 12, y + 32);
+    y += rowH;
+  });
+  // 分隔线
+  ctx.strokeStyle = '#e5e9f0'; ctx.lineWidth = 1;
+  for (let i = 0; i <= rows.length; i++) {
+    const ly = titleH + headH + rowH * i;
+    ctx.beginPath(); ctx.moveTo(padX, ly); ctx.lineTo(padX + tableW, ly); ctx.stroke();
+  }
+  // 底部
+  ctx.fillStyle = '#9ca3af'; ctx.font = '11px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('数据仅供参考，不构成投资建议', padX, H - 22);
+  // 3) 下载
+  const a = document.createElement('a');
+  a.download = 'T0最优算法查询结果_' + new Date().toISOString().slice(0, 10) + '.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
 }
 
 
@@ -2153,8 +2252,8 @@ makeSearch('monInput', 'monDropdown', selectMonStock);
   // 国内站点(CloudStudio)同域自带 history.js, 优先同域加载, CDN 不可达时也不受影响。
   // 任一源失败自动切换备用源, 避免"历史数据未加载"。
   const isGitHub = /(^|\.)github\.io$/i.test(location.hostname);
-  const CDN_URL = 'https://cdn.jsdelivr.net/gh/jingli97717-dev/t0-monitor@79126b01e0e75bc432b08e059a8ff4642036869f/history.js';
-  const LOCAL_URL = 'history.js?v=202612130928' + window.__T0_SC__;
+  const CDN_URL = 'https://cdn.jsdelivr.net/gh/jingli97717-dev/t0-monitor@20bc65039d5fa29804674ae7c269c7b120d124f3/history.js';
+  const LOCAL_URL = 'history.js?v=202612211639' + window.__T0_SC__;
   let fallbackTried = false;
   hs.src = isGitHub ? CDN_URL : LOCAL_URL;
   hs.crossOrigin = 'anonymous';
