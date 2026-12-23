@@ -609,9 +609,9 @@
   var m = location.search.match(/[?&]sharecode=([^&]+)/);
   var sc = m ? '&sharecode=' + encodeURIComponent(m[1]) : '';
   window.__T0_SC__ = sc;  // 供 history.js 延迟加载复用
-  var files = ['data.js?v=202612211642', 'benchmark.js?v=202612211642',
-               'industry.js?v=202612211642', 'perf60.js?v=202612211642',
-               'market_env.js?v=202612211642'];
+  var files = ['data.js?v=202612231843', 'benchmark.js?v=202612231843',
+               'industry.js?v=202612231843', 'perf60.js?v=202612231843',
+               'market_env.js?v=202612231843'];
   for (var i = 0; i < files.length; i++) {
     document.write('<script src="' + files[i] + sc + '"><\/script>');
   }
@@ -2252,8 +2252,8 @@ makeSearch('monInput', 'monDropdown', selectMonStock);
   // 国内站点(CloudStudio)同域自带 history.js, 优先同域加载, CDN 不可达时也不受影响。
   // 任一源失败自动切换备用源, 避免"历史数据未加载"。
   const isGitHub = /(^|\.)github\.io$/i.test(location.hostname);
-  const CDN_URL = 'https://cdn.jsdelivr.net/gh/jingli97717-dev/t0-monitor@20bc65039d5fa29804674ae7c269c7b120d124f3/history.js';
-  const LOCAL_URL = 'history.js?v=202612211642' + window.__T0_SC__;
+  const CDN_URL = 'https://cdn.jsdelivr.net/gh/jingli97717-dev/t0-monitor@0936d4dc41cf4e2c78791eafe20754ac33ce5767/history.js';
+  const LOCAL_URL = 'history.js?v=202612231843' + window.__T0_SC__;
   let fallbackTried = false;
   hs.src = isGitHub ? CDN_URL : LOCAL_URL;
   hs.crossOrigin = 'anonymous';
